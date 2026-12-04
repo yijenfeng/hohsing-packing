@@ -352,7 +352,7 @@ body.shipNoProg .ship .pg{display:none}
     <h2 class="noPrint">各單完成狀態 <span class="cust">隨「記錄進度」即時更新</span></h2>
     <div class="tbl noPrint"><table><thead><tr><th>訂單</th><th>客戶</th><th>出貨日</th><th class="r">總數量</th><th class="r">總箱數</th><th class="r">合欣已包 / 應包 (pc)</th><th class="r">已包箱數</th><th>完成</th><th>狀態</th><th>預計包完</th></tr></thead><tbody id="shipSum"></tbody></table></div>
     <div id="ship"></div>
-    <p class="note noPrint">包裝數量為各訂單的數量（1475608061 為 11/25 實際出貨，含 1475606211 補出的 3 項，以及 1475608062 提前併出的 04-6334、04-6666 各 1,200）；箱數＝包裝數量 ÷ 每箱數量，除不盡的最後一箱為尾箱。每箱數量：OHM 依「OHM1475608061_1-33」的 OHM包裝數量（外箱）；YAZAWA 依 HO HSING 17614-17616.pdf 的每外箱 PCS。列印時每張訂單一頁 A4 直式；取消勾選「顯示包裝進度」可印出不含進度欄的乾淨出貨明細。已包數量取自「記錄進度」，只算合欣包裝的品號；新豐包裝和另單補出的品項不在進度記錄裡。</p>
+    <p class="note noPrint">包裝數量為各訂單的數量（1475608061 為 11/25 實際出貨，含 1475606211 補出的 3 項，以及 1475608062 提前併出的 04-6334、04-6666 各 1,200）；箱數＝包裝數量 ÷ 每箱數量，除不盡的最後一箱為尾箱。每箱數量：OHM 依「OHM1475608061_1-33」的 OHM包裝數量（外箱）；YAZAWA 依 HO HSING 17614-17616.pdf 的每外箱 PCS。列印時每張訂單一頁 A4 直式；取消勾選「顯示包裝進度」可印出不含進度欄的乾淨出貨明細。已包數量即時取自「記錄進度」，只算合欣包裝的品號；新豐包裝的品項通常趕得上，只標「新豐」，不追蹤進度，也不算進完成 %。</p>
   </section>
   <section role="tabpanel" id="p-cat" hidden>
     <div class="prHead"><h1>合欣電業 品號對照</h1><div id="prMetaCat"></div></div>
@@ -800,7 +800,7 @@ function renderShip(){
         i.db=i.d>=i.qty?i.b:(i.per?Math.floor(i.d/i.per):0);tq+=i.qty;td+=i.d;tb+=i.b;db+=i.db}}
     return{o,y,shipped,X,multi,L,Q,B,tq,td,tb,db,r:S.ord[o.id]}};
   const all=P.orders.map(build);
-  const stat=(i,x)=>{if(x.shipped)return'<span class="tag ok">已出貨</span>';if(!i.track)return x.shipped?'<span class="tag ok">已出貨</span>':i.ex?'另單補出':'<span class="tag">新豐包裝</span>';
+  const stat=(i,x)=>{if(x.shipped)return'<span class="tag ok">已出貨</span>';if(!i.track)return x.shipped?'<span class="tag ok">已出貨</span>':i.ex?'另單補出':'<span class="tag">新豐</span>';
     if(i.d>=i.qty)return'<span class="tag ok">已包完</span>';
     const t=i.it&&i.it.last!=null?'預計 '+ft(i.it.last,true):'';return (i.d>0?'<span class="tag warn">包裝中</span> ':'<span class="tag">未開始</span> ')+`<small>${t}</small>`};
   $('shipSum').innerHTML=all.map(x=>{const{o,r}=x;const pct=x.tq?x.td/x.tq*100:0;
