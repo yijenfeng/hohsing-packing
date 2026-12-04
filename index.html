@@ -179,6 +179,11 @@ td.pos{color:var(--ok)} td.neg{color:var(--bad)}
   body.pr .ship .meta{justify-content:space-between;font-size:13px;margin-bottom:10px}
   body.pr .ship .tbl{border:0}
   body.pr .ship th,body.pr .ship td{border:1px solid #000;padding:7px 8px}
+  body.pr .ship table{width:100%;table-layout:auto}
+  body.pr .ship td.pg,body.pr .ship th.pg{font-size:10px}
+  body.pr .ship.long td.pg small{display:none}
+  body.pr .ship td.pg small{font-size:9.5px}
+  body.pr .ship td.pg .tag{padding:0 3px}
   body.pr .ship tr.tot td{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.pr .ship.long{font-size:11.5px}
   body.pr .ship.long th,body.pr .ship.long td{padding:1.5px 6px;line-height:1.25}
@@ -189,6 +194,7 @@ td.pos{color:var(--ok)} td.neg{color:var(--bad)}
   body.pr #p-ship .prHead{display:none}
 }
 .ship .sign{display:none}
+body.shipNoProg .ship .pg{display:none}
 </style>
 </head>
 <body>
@@ -341,10 +347,12 @@ td.pos{color:var(--ok)} td.neg{color:var(--bad)}
     <div class="prHead"><h1>合欣電業 出貨明細表</h1></div>
     <div class="row noPrint" style="justify-content:space-between">
       <label for="shipOrd" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)">訂單<select id="shipOrd" style="width:auto"><option value="">全部訂單</option></select></label>
-      <button class="btn" id="shipPrint" type="button">列印</button>
+      <span class="row" style="gap:14px;align-items:center"><label style="flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink)"><input type="checkbox" id="shipProg" checked> 顯示包裝進度</label><button class="btn" id="shipPrint" type="button">列印</button></span>
     </div>
+    <h2 class="noPrint">各單完成狀態 <span class="cust">隨「記錄進度」即時更新</span></h2>
+    <div class="tbl noPrint"><table><thead><tr><th>訂單</th><th>客戶</th><th>出貨日</th><th class="r">總數量</th><th class="r">總箱數</th><th class="r">合欣已包 / 應包 (pc)</th><th class="r">已包箱數</th><th>完成</th><th>狀態</th><th>預計包完</th></tr></thead><tbody id="shipSum"></tbody></table></div>
     <div id="ship"></div>
-    <p class="note noPrint">包裝數量為各訂單的數量（1475608061 為 11/25 實際出貨，含 1475606211 補出的 3 項，以及 1475608062 提前併出的 04-6334、04-6666 各 1,200）；箱數＝包裝數量 ÷ 每箱數量，除不盡的最後一箱為尾箱。每箱數量：OHM 依「OHM1475608061_1-33」的 OHM包裝數量（外箱）；YAZAWA 依 HO HSING 17614-17616.pdf 的每外箱 PCS。列印時每張訂單一頁 A4 直式。</p>
+    <p class="note noPrint">包裝數量為各訂單的數量（1475608061 為 11/25 實際出貨，含 1475606211 補出的 3 項，以及 1475608062 提前併出的 04-6334、04-6666 各 1,200）；箱數＝包裝數量 ÷ 每箱數量，除不盡的最後一箱為尾箱。每箱數量：OHM 依「OHM1475608061_1-33」的 OHM包裝數量（外箱）；YAZAWA 依 HO HSING 17614-17616.pdf 的每外箱 PCS。列印時每張訂單一頁 A4 直式；取消勾選「顯示包裝進度」可印出不含進度欄的乾淨出貨明細。已包數量取自「記錄進度」，只算合欣包裝的品號；新豐包裝和另單補出的品項不在進度記錄裡。</p>
   </section>
   <section role="tabpanel" id="p-cat" hidden>
     <div class="prHead"><h1>合欣電業 品號對照</h1><div id="prMetaCat"></div></div>
@@ -779,18 +787,32 @@ function renderShip(){
   const sel=$('shipOrd');if(sel.options.length<=1)sel.innerHTML='<option value="">全部訂單</option>'+P.orders.map(o=>`<option value="${esc(o.id)}">${esc(o.id)} ${esc(o.cust)}</option>`).join('');
   const cat={};for(const c of P.catalog||[])cat[c.cust+'|'+c.item]=c;
   const sd=iso=>iso?iso.replace(/-/g,'/'):'—';const today=new Date().toISOString().slice(0,10);
-  const os=P.orders.filter(o=>!sel.value||o.id===sel.value);
-  $('ship').innerHTML=os.map(o=>{const y=o.cust==='YAZAWA';
-    const X=o.extra||[],multi=X.length>0;const L=[...X,...P.items.filter(i=>i.order===o.id).sort((a,b)=>(a.ln||0)-(b.ln||0)||a.item.localeCompare(b.item)).map(i=>({...i}))];if(multi)L.forEach(i=>{i.order=i.order||o.id});
-    let Q=0,B=0;const hasNote=L.some(i=>i.note);
-    const rows=L.map((i,k)=>{const c=cat[o.cust+'|'+i.item]||{};const per=c.carton||0;
-      const full=per?Math.floor(i.qty/per):0,rem=per?i.qty-full*per:0,b=per?full+(rem?1:0):0;Q+=i.qty;B+=b;
-      return `<tr><td class="r num">${k+1}</td>${multi?`<td class="num">${esc(i.order)}</td>`:''}<td class="num">${esc(i.item)}</td>${y?`<td class="num">${esc(c.barcode||'')}</td>`:`<td>${i.loc==='新豐'?'<span class="tag">新豐</span>':'合欣'}</td>`}<td class="r num">${fmtN(i.qty)}</td><td class="r num">${per?fmtN(per):'—'}</td><td class="r num">${per?b+(rem?`<small>（${full} 箱＋尾箱 ${fmtN(rem)}）</small>`:''):'—'}</td>${hasNote?`<td>${esc(i.note||'')}</td>`:''}</tr>`}).join('');
-    const done=o.ship<today;
-    return `<div class="ship${L.length>20?' long':''}"><h3>${esc(o.cust)} 訂單 ${esc(o.id)} 出貨明細表 ${done?'<span class="tag noPrint">已出貨</span>':''}</h3>${o.shipNote?`<div class="meta" style="margin-bottom:4px">${esc(o.shipNote)}</div>`:''}
-      <div class="meta"><span>訂單日期：${sd(o.od)}${X.length?`（${[...new Set(X.map(x=>x.order))].map(n=>n+' 為 '+sd(X.find(x=>x.order===n).od)).join('、')}）`:''}</span><span>交期：${sd(o.ship)}</span><span>品項：${L.length} 項</span><span>總箱數：<b>${fmtN(B)}</b> 箱</span></div>
-      <div class="tbl"><table><thead><tr><th class="r">項次</th>${multi?'<th>訂單號碼</th>':''}<th>品號</th><th>${y?'條碼':'包裝地點'}</th><th class="r">包裝數量 (pc)</th><th class="r">每箱數量 (pc)</th><th class="r">箱數</th>${hasNote?'<th>備註</th>':''}</tr></thead>
-      <tbody>${rows}<tr class="tot"><td colspan="${multi?4:3}" style="text-align:center">合計</td><td class="r num">${fmtN(Q)}</td><td></td><td class="r num">${fmtN(B)}</td>${hasNote?'<td></td>':''}</tr></tbody></table></div>
+  const prog=$('shipProg').checked;document.body.classList.toggle('shipNoProg',!prog);
+  // 每張單算一次：每列的數量、箱數、已包
+  const build=o=>{const y=o.cust==='YAZAWA',shipped=o.ship<today;
+    const X=(o.extra||[]).map(i=>({...i,ex:1})),multi=X.length>0;
+    const L=[...X,...P.items.filter(i=>i.order===o.id).sort((a,b)=>(a.ln||0)-(b.ln||0)||a.item.localeCompare(b.item)).map(i=>({...i,order:o.id}))];
+    let Q=0,B=0,tq=0,td=0,tb=0,db=0;
+    for(const i of L){const c=cat[o.cust+'|'+i.item]||{};i.c=c;i.per=c.carton||0;
+      i.full=i.per?Math.floor(i.qty/i.per):0;i.rem=i.per?i.qty-i.full*i.per:0;i.b=i.per?i.full+(i.rem?1:0):0;Q+=i.qty;B+=i.b;
+      i.track=!i.ex&&i.loc==='合欣';
+      if(i.track){const k=o.id+'|'+i.item;i.d=Math.min(i.qty,S.pack[k]||0);i.it=S.item[k];
+        i.db=i.d>=i.qty?i.b:(i.per?Math.floor(i.d/i.per):0);tq+=i.qty;td+=i.d;tb+=i.b;db+=i.db}}
+    return{o,y,shipped,X,multi,L,Q,B,tq,td,tb,db,r:S.ord[o.id]}};
+  const all=P.orders.map(build);
+  const stat=(i,x)=>{if(x.shipped)return'<span class="tag ok">已出貨</span>';if(!i.track)return x.shipped?'<span class="tag ok">已出貨</span>':i.ex?'另單補出':'<span class="tag">新豐包裝</span>';
+    if(i.d>=i.qty)return'<span class="tag ok">已包完</span>';
+    const t=i.it&&i.it.last!=null?'預計 '+ft(i.it.last,true):'';return (i.d>0?'<span class="tag warn">包裝中</span> ':'<span class="tag">未開始</span> ')+`<small>${t}</small>`};
+  $('shipSum').innerHTML=all.map(x=>{const{o,r}=x;const pct=x.tq?x.td/x.tq*100:0;
+    return`<tr><td class="num">${esc(o.id)}</td><td>${esc(o.cust)}</td><td>${fdy(o.ship)}</td><td class="r num">${fmtN(x.Q)}</td><td class="r num">${fmtN(x.B)}</td><td class="r num">${fmtN(x.td)} / ${fmtN(x.tq)}</td><td class="r num">${fmtN(x.db)} / ${fmtN(x.tb)}</td><td style="min-width:110px"><div class="bar" role="img" aria-label="${pct.toFixed(0)}%"><i style="width:${pct}%"></i></div><small class="num">${pct.toFixed(0)}%</small></td><td>${x.shipped?'<span class="chip done">已出貨</span>':chipFor(r)}</td><td>${x.shipped?'—':r.fin!=null?ft(r.fin,true):'已包完'}</td></tr>`}).join('');
+  $('ship').innerHTML=all.filter(x=>!sel.value||x.o.id===sel.value).map(x=>{const{o,y,multi,L,X}=x;const hasNote=L.some(i=>i.note);const pct=x.tq?x.td/x.tq*100:0;
+    const rows=L.map((i,k)=>`<tr><td class="r num">${k+1}</td>${multi?`<td class="num">${esc(i.order)}</td>`:''}<td class="num">${esc(i.item)}</td>${y?`<td class="num">${esc(i.c.barcode||'')}</td>`:`<td>${i.loc==='新豐'?'<span class="tag">新豐</span>':'合欣'}</td>`}<td class="r num">${fmtN(i.qty)}</td><td class="r num">${i.per?fmtN(i.per):'—'}</td><td class="r num">${i.per?i.b+(i.rem?`<small>（${i.full} 箱＋尾箱 ${fmtN(i.rem)}）</small>`:''):'—'}</td>`
+      +`<td class="r num pg">${i.track?fmtN(i.d):''}</td><td class="r num pg">${i.track?i.db:''}</td><td class="r num pg">${i.track?(i.d/i.qty*100).toFixed(0)+'%':''}</td><td class="pg">${stat(i,x)}</td>${hasNote?`<td>${esc(i.note||'')}</td>`:''}</tr>`).join('');
+    return `<div class="ship${L.length>20?' long':''}"><h3>${esc(o.cust)} 訂單 ${esc(o.id)} 出貨明細表 <span class="noPrint">${x.shipped?'<span class="chip done">已出貨</span>':chipFor(x.r)}</span></h3>${o.shipNote?`<div class="meta" style="margin-bottom:4px">${esc(o.shipNote)}</div>`:''}
+      <div class="meta"><span>訂單日期：${sd(o.od)}${X.length?`（${[...new Set(X.map(i=>i.order))].map(n=>n+' 為 '+sd(X.find(i=>i.order===n).od)).join('、')}）`:''}</span><span>交期：${sd(o.ship)}</span><span>品項：${L.length} 項</span><span>總箱數：<b>${fmtN(x.B)}</b> 箱</span></div>
+      <div class="meta pg"><span>合欣已包 <b>${fmtN(x.td)}</b> / ${fmtN(x.tq)} pc（${pct.toFixed(0)}%）・已包 <b>${fmtN(x.db)}</b> / ${fmtN(x.tb)} 箱${x.shipped?'':`・預計包完 ${x.r.fin!=null?ft(x.r.fin,true):'已包完'}`}・進度記到 ${esc($('asof').value||'—')}</span></div>
+      <div class="tbl"><table><thead><tr><th class="r">項次</th>${multi?'<th>訂單號碼</th>':''}<th>品號</th><th>${y?'條碼':'包裝地點'}</th><th class="r">包裝數量 (pc)</th><th class="r">每箱數量 (pc)</th><th class="r">箱數</th><th class="r pg">已包 (pc)</th><th class="r pg">已包箱數</th><th class="r pg">完成</th><th class="pg">狀態</th>${hasNote?'<th>備註</th>':''}</tr></thead>
+      <tbody>${rows}<tr class="tot"><td colspan="${multi?4:3}" style="text-align:center">合計</td><td class="r num">${fmtN(x.Q)}</td><td></td><td class="r num">${fmtN(x.B)}</td><td class="r num pg">${fmtN(x.td)}</td><td class="r num pg">${fmtN(x.db)}</td><td class="r num pg">${pct.toFixed(0)}%</td><td class="pg"></td>${hasNote?'<td></td>':''}</tr></tbody></table></div>
       <div class="sign"><span>包裝：__________</span><span>核對：__________</span><span>出貨日期：__________</span></div></div>`}).join('');
 }
 function renderCat(){
@@ -880,6 +902,7 @@ function bind(){
   bindBuy();
   $('specOrd').addEventListener('change',renderSpec);
   $('shipOrd').addEventListener('change',renderShip);
+  $('shipProg').addEventListener('change',renderShip);
   $('shipPrint').addEventListener('click',()=>doPrint('p-ship'));
   $('specPrint').addEventListener('click',()=>{const o=$('specOrd').value;$('prMetaSpec').textContent=`${o?'訂單 '+o:'全部訂單'}・列印時間 ${nowTxt()}`;doPrint('p-spec')});
   $('bulbPrint').addEventListener('click',()=>{$('prMetaBulb').textContent=`車台已做記到 ${$('asof').value||'—'}・列印時間 ${nowTxt()}`;doPrint('p-bulb')});
