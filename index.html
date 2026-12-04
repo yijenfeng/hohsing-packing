@@ -166,6 +166,29 @@ td.pos{color:var(--ok)} td.neg{color:var(--bad)}
 .buy .big{font-size:20px;font-weight:700}
 .buy tr.key td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 @media print{body.pr .buy td.in{background:#fff!important}body.pr .buy input{border:0;padding:0;background:#fff!important}body.pr .buy .rowAct,body.pr #buyAdd{display:none!important}}
+/* 出貨明細 */
+.ship{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0;background:var(--bg)}
+.ship h3{margin:0 0 6px;font-size:16px}
+.ship .meta{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13.5px;margin-bottom:8px}
+.ship tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+@page ship{size:A4 portrait;margin:14mm 15mm}
+@media print{
+  body.pr .ship{page:ship;border:0;padding:0;margin:0;break-after:page;font-size:13px}
+  body.pr .ship:last-of-type{break-after:auto}
+  body.pr .ship h3{font-size:20px;text-align:center;margin:0 0 10px}
+  body.pr .ship .meta{justify-content:space-between;font-size:13px;margin-bottom:10px}
+  body.pr .ship .tbl{border:0}
+  body.pr .ship th,body.pr .ship td{border:1px solid #000;padding:7px 8px}
+  body.pr .ship tr.tot td{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.pr .ship.long{font-size:11.5px}
+  body.pr .ship.long th,body.pr .ship.long td{padding:1.5px 6px;line-height:1.25}
+  body.pr .ship.long .tag{padding:0 4px;font-size:10px;line-height:1.2}
+  body.pr .ship.long h3{font-size:17px;margin-bottom:6px}
+  body.pr .ship.long .sign{margin-top:8mm}
+  body.pr .ship .sign{display:flex!important;justify-content:space-around;margin-top:16mm;font-size:13px}
+  body.pr #p-ship .prHead{display:none}
+}
+.ship .sign{display:none}
 </style>
 </head>
 <body>
@@ -188,6 +211,7 @@ td.pos{color:var(--ok)} td.neg{color:var(--bad)}
       <button role="tab" id="t-sch" aria-selected="false" data-p="sch">排程</button>
       <button role="tab" id="t-mat" aria-selected="false" data-p="mat">料齊</button>
       <button role="tab" id="t-short" aria-selected="false" data-p="short">缺料備註</button>
+      <button role="tab" id="t-ship" aria-selected="false" data-p="ship">出貨明細</button>
       <button role="tab" id="t-bulb" aria-selected="false" data-p="bulb">FG1E/7E統計</button>
       <button role="tab" id="t-spec" aria-selected="false" data-p="spec">規格需求</button>
       <button role="tab" id="t-buy" aria-selected="false" data-p="buy">材料採購</button>
@@ -312,6 +336,15 @@ td.pos{color:var(--ok)} td.neg{color:var(--bad)}
     <h2>缺料備註 <span class="cust" id="shortN"></span></h2>
     <div class="tbl"><table><thead><tr><th>品號</th><th>規格說明</th><th>缺料項目</th><th class="r">現有</th><th class="r">需要</th><th class="r">缺少</th><th>用到的訂單（未包數量・預計開包）</th><th>備註</th><th>記錄日</th></tr></thead><tbody id="short"></tbody></table></div>
     <p class="note">這張表是人工備註，不會影響排程推算。「用到的訂單」依目前排程列出還沒包完、會用到這個品號的訂單。要新增、修改或刪除備註，請告訴 Claude 更新。</p>
+  </section>
+  <section role="tabpanel" id="p-ship" hidden>
+    <div class="prHead"><h1>合欣電業 出貨明細表</h1></div>
+    <div class="row noPrint" style="justify-content:space-between">
+      <label for="shipOrd" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)">訂單<select id="shipOrd" style="width:auto"><option value="">全部訂單</option></select></label>
+      <button class="btn" id="shipPrint" type="button">列印</button>
+    </div>
+    <div id="ship"></div>
+    <p class="note noPrint">包裝數量為各訂單的數量（1475608061 含 1475608062 提前併出的 04-6334、04-6666 各 1,200）；箱數＝包裝數量 ÷ 每箱數量，除不盡的最後一箱為尾箱。每箱數量：OHM 依「OHM1475608061_1-33」的 OHM包裝數量（外箱）；YAZAWA 依 HO HSING 17614-17616.pdf 的每外箱 PCS。列印時每張訂單一頁 A4 直式。</p>
   </section>
   <section role="tabpanel" id="p-cat" hidden>
     <div class="prHead"><h1>合欣電業 品號對照</h1><div id="prMetaCat"></div></div>
@@ -498,7 +531,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!(d instanceof HTMLDe
   if(d.classList.contains('items')){d.open?openItems.add(d.dataset.o):openItems.delete(d.dataset.o)}
   else if(d.classList.contains('team')){d.open?closedTeam.delete(d.dataset.o):closedTeam.add(d.dataset.o)}},true);
 function recompute(){if(!P)return;S=simulate();renderAll()}
-function renderAll(){renderHeader();renderTeam();renderBulb();renderSpec();renderBuy();renderCat();renderVar();renderOrders();renderLoads();renderEntries();renderDay();renderSch();renderMat();renderShort();updateFormHint()}
+function renderAll(){renderHeader();renderTeam();renderBulb();renderSpec();renderBuy();renderCat();renderVar();renderOrders();renderLoads();renderEntries();renderDay();renderSch();renderMat();renderShort();renderShip();updateFormHint()}
 function renderHeader(){
   const a=asofDate();const inp=$('asof');if(document.activeElement!==inp)inp.value=a;
   const last=entries.map(e=>e.date).sort().pop();const t=today();
@@ -742,6 +775,24 @@ function renderShort(){
     return`<tr><td class="num">${esc(r.item)}</td><td>${esc(c.spec||c.name||'')}</td><td>${esc(r.what)}</td><td class="r num">${n(r.have)}${r.have!=null&&r.unit?' '+esc(r.unit):''}</td><td class="r num">${n(r.need)}${r.need!=null&&r.unit?' '+esc(r.unit):''}</td><td class="r num">${r.short!=null?`<b style="color:var(--bad)">${fmtN(r.short)}${r.unit?' '+esc(r.unit):''}</b>`:'<span class="tag warn">數目不詳</span>'}</td><td>${use.length?use.join('<br>'):'<span class="cust">目前沒有未包的訂單</span>'}</td><td>${esc(r.note||'')}</td><td>${r.date?fd(r.date):''}</td></tr>`}).join('')
     :'<tr><td colspan="9" class="empty">目前沒有缺料備註。</td></tr>';
 }
+function renderShip(){
+  const sel=$('shipOrd');if(sel.options.length<=1)sel.innerHTML='<option value="">全部訂單</option>'+P.orders.map(o=>`<option value="${esc(o.id)}">${esc(o.id)} ${esc(o.cust)}</option>`).join('');
+  const cat={};for(const c of P.catalog||[])cat[c.cust+'|'+c.item]=c;
+  const sd=iso=>iso?iso.replace(/-/g,'/'):'—';const today=new Date().toISOString().slice(0,10);
+  const os=P.orders.filter(o=>!sel.value||o.id===sel.value);
+  $('ship').innerHTML=os.map(o=>{const y=o.cust==='YAZAWA';
+    const L=P.items.filter(i=>i.order===o.id).sort((a,b)=>(a.ln||0)-(b.ln||0)||a.item.localeCompare(b.item));
+    let Q=0,B=0;const hasNote=L.some(i=>i.note);
+    const rows=L.map((i,k)=>{const c=cat[o.cust+'|'+i.item]||{};const per=c.carton||0;
+      const full=per?Math.floor(i.qty/per):0,rem=per?i.qty-full*per:0,b=per?full+(rem?1:0):0;Q+=i.qty;B+=b;
+      return `<tr><td class="r num">${k+1}</td><td class="num">${esc(i.item)}</td>${y?`<td class="num">${esc(c.barcode||'')}</td>`:`<td>${i.loc==='新豐'?'<span class="tag">新豐</span>':'合欣'}</td>`}<td class="r num">${fmtN(i.qty)}</td><td class="r num">${per?fmtN(per):'—'}</td><td class="r num">${per?b+(rem?`<small>（${full} 箱＋尾箱 ${fmtN(rem)}）</small>`:''):'—'}</td>${hasNote?`<td>${esc(i.note||'')}</td>`:''}</tr>`}).join('');
+    const done=o.ship<today;
+    return `<div class="ship${L.length>20?' long':''}"><h3>${esc(o.cust)} 訂單 ${esc(o.id)} 出貨明細表 ${done?'<span class="tag noPrint">已過出貨日</span>':''}</h3>
+      <div class="meta"><span>訂單日期：${sd(o.od)}</span><span>交期：${sd(o.ship)}</span><span>品項：${L.length} 項</span><span>總箱數：<b>${fmtN(B)}</b> 箱</span></div>
+      <div class="tbl"><table><thead><tr><th class="r">項次</th><th>品號</th><th>${y?'條碼':'包裝地點'}</th><th class="r">包裝數量 (pc)</th><th class="r">每箱數量 (pc)</th><th class="r">箱數</th>${hasNote?'<th>備註</th>':''}</tr></thead>
+      <tbody>${rows}<tr class="tot"><td colspan="3" style="text-align:center">合計</td><td class="r num">${fmtN(Q)}</td><td></td><td class="r num">${fmtN(B)}</td>${hasNote?'<td></td>':''}</tr></tbody></table></div>
+      <div class="sign"><span>包裝：__________</span><span>核對：__________</span><span>出貨日期：__________</span></div></div>`}).join('');
+}
 function renderCat(){
   const cat=P.catalog||[];const q=($('catQ').value||'').trim().toLowerCase();
   const hit=r=>!q||[r.item,r.name,r.spec,r.sup,r.barcode].some(v=>v&&String(v).toLowerCase().includes(q));
@@ -828,6 +879,8 @@ function bind(){
     doPrint('p-team')});
   bindBuy();
   $('specOrd').addEventListener('change',renderSpec);
+  $('shipOrd').addEventListener('change',renderShip);
+  $('shipPrint').addEventListener('click',()=>doPrint('p-ship'));
   $('specPrint').addEventListener('click',()=>{const o=$('specOrd').value;$('prMetaSpec').textContent=`${o?'訂單 '+o:'全部訂單'}・列印時間 ${nowTxt()}`;doPrint('p-spec')});
   $('bulbPrint').addEventListener('click',()=>{$('prMetaBulb').textContent=`車台已做記到 ${$('asof').value||'—'}・列印時間 ${nowTxt()}`;doPrint('p-bulb')});
   $('catPrint').addEventListener('click',()=>{const q=($('catQ').value||'').trim();
