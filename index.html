@@ -344,7 +344,7 @@ td.pos{color:var(--ok)} td.neg{color:var(--bad)}
       <button class="btn" id="shipPrint" type="button">列印</button>
     </div>
     <div id="ship"></div>
-    <p class="note noPrint">包裝數量為各訂單的數量（1475608061 含 1475608062 提前併出的 04-6334、04-6666 各 1,200）；箱數＝包裝數量 ÷ 每箱數量，除不盡的最後一箱為尾箱。每箱數量：OHM 依「OHM1475608061_1-33」的 OHM包裝數量（外箱）；YAZAWA 依 HO HSING 17614-17616.pdf 的每外箱 PCS。列印時每張訂單一頁 A4 直式。</p>
+    <p class="note noPrint">包裝數量為各訂單的數量（1475608061 為 11/25 實際出貨，含 1475606211 補出的 3 項，以及 1475608062 提前併出的 04-6334、04-6666 各 1,200）；箱數＝包裝數量 ÷ 每箱數量，除不盡的最後一箱為尾箱。每箱數量：OHM 依「OHM1475608061_1-33」的 OHM包裝數量（外箱）；YAZAWA 依 HO HSING 17614-17616.pdf 的每外箱 PCS。列印時每張訂單一頁 A4 直式。</p>
   </section>
   <section role="tabpanel" id="p-cat" hidden>
     <div class="prHead"><h1>合欣電業 品號對照</h1><div id="prMetaCat"></div></div>
@@ -781,16 +781,16 @@ function renderShip(){
   const sd=iso=>iso?iso.replace(/-/g,'/'):'—';const today=new Date().toISOString().slice(0,10);
   const os=P.orders.filter(o=>!sel.value||o.id===sel.value);
   $('ship').innerHTML=os.map(o=>{const y=o.cust==='YAZAWA';
-    const L=P.items.filter(i=>i.order===o.id).sort((a,b)=>(a.ln||0)-(b.ln||0)||a.item.localeCompare(b.item));
+    const X=o.extra||[],multi=X.length>0;const L=[...X,...P.items.filter(i=>i.order===o.id).sort((a,b)=>(a.ln||0)-(b.ln||0)||a.item.localeCompare(b.item)).map(i=>({...i}))];if(multi)L.forEach(i=>{i.order=i.order||o.id});
     let Q=0,B=0;const hasNote=L.some(i=>i.note);
     const rows=L.map((i,k)=>{const c=cat[o.cust+'|'+i.item]||{};const per=c.carton||0;
       const full=per?Math.floor(i.qty/per):0,rem=per?i.qty-full*per:0,b=per?full+(rem?1:0):0;Q+=i.qty;B+=b;
-      return `<tr><td class="r num">${k+1}</td><td class="num">${esc(i.item)}</td>${y?`<td class="num">${esc(c.barcode||'')}</td>`:`<td>${i.loc==='新豐'?'<span class="tag">新豐</span>':'合欣'}</td>`}<td class="r num">${fmtN(i.qty)}</td><td class="r num">${per?fmtN(per):'—'}</td><td class="r num">${per?b+(rem?`<small>（${full} 箱＋尾箱 ${fmtN(rem)}）</small>`:''):'—'}</td>${hasNote?`<td>${esc(i.note||'')}</td>`:''}</tr>`}).join('');
+      return `<tr><td class="r num">${k+1}</td>${multi?`<td class="num">${esc(i.order)}</td>`:''}<td class="num">${esc(i.item)}</td>${y?`<td class="num">${esc(c.barcode||'')}</td>`:`<td>${i.loc==='新豐'?'<span class="tag">新豐</span>':'合欣'}</td>`}<td class="r num">${fmtN(i.qty)}</td><td class="r num">${per?fmtN(per):'—'}</td><td class="r num">${per?b+(rem?`<small>（${full} 箱＋尾箱 ${fmtN(rem)}）</small>`:''):'—'}</td>${hasNote?`<td>${esc(i.note||'')}</td>`:''}</tr>`}).join('');
     const done=o.ship<today;
-    return `<div class="ship${L.length>20?' long':''}"><h3>${esc(o.cust)} 訂單 ${esc(o.id)} 出貨明細表 ${done?'<span class="tag noPrint">已過出貨日</span>':''}</h3>
-      <div class="meta"><span>訂單日期：${sd(o.od)}</span><span>交期：${sd(o.ship)}</span><span>品項：${L.length} 項</span><span>總箱數：<b>${fmtN(B)}</b> 箱</span></div>
-      <div class="tbl"><table><thead><tr><th class="r">項次</th><th>品號</th><th>${y?'條碼':'包裝地點'}</th><th class="r">包裝數量 (pc)</th><th class="r">每箱數量 (pc)</th><th class="r">箱數</th>${hasNote?'<th>備註</th>':''}</tr></thead>
-      <tbody>${rows}<tr class="tot"><td colspan="3" style="text-align:center">合計</td><td class="r num">${fmtN(Q)}</td><td></td><td class="r num">${fmtN(B)}</td>${hasNote?'<td></td>':''}</tr></tbody></table></div>
+    return `<div class="ship${L.length>20?' long':''}"><h3>${esc(o.cust)} 訂單 ${esc(o.id)} 出貨明細表 ${done?'<span class="tag noPrint">已出貨</span>':''}</h3>${o.shipNote?`<div class="meta" style="margin-bottom:4px">${esc(o.shipNote)}</div>`:''}
+      <div class="meta"><span>訂單日期：${sd(o.od)}${X.length?`（${[...new Set(X.map(x=>x.order))].map(n=>n+' 為 '+sd(X.find(x=>x.order===n).od)).join('、')}）`:''}</span><span>交期：${sd(o.ship)}</span><span>品項：${L.length} 項</span><span>總箱數：<b>${fmtN(B)}</b> 箱</span></div>
+      <div class="tbl"><table><thead><tr><th class="r">項次</th>${multi?'<th>訂單號碼</th>':''}<th>品號</th><th>${y?'條碼':'包裝地點'}</th><th class="r">包裝數量 (pc)</th><th class="r">每箱數量 (pc)</th><th class="r">箱數</th>${hasNote?'<th>備註</th>':''}</tr></thead>
+      <tbody>${rows}<tr class="tot"><td colspan="${multi?4:3}" style="text-align:center">合計</td><td class="r num">${fmtN(Q)}</td><td></td><td class="r num">${fmtN(B)}</td>${hasNote?'<td></td>':''}</tr></tbody></table></div>
       <div class="sign"><span>包裝：__________</span><span>核對：__________</span><span>出貨日期：__________</span></div></div>`}).join('');
 }
 function renderCat(){
