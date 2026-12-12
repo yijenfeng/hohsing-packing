@@ -351,6 +351,16 @@ body.shipNoProg .ship .pg{display:none}
     </div>
     <h2 class="noPrint">各單完成狀態 <span class="cust">隨「記錄進度」即時更新</span></h2>
     <div class="tbl noPrint"><table><thead><tr><th>訂單</th><th>客戶</th><th>出貨日</th><th class="r">總數量</th><th class="r">總箱數</th><th class="r">合欣已包 / 應包 (pc)</th><th class="r">已包箱數</th><th>完成</th><th>狀態</th><th>預計包完</th></tr></thead><tbody id="shipSum"></tbody></table></div>
+    <h2 class="noPrint">篩選加總 <span class="cust">訂單、包裝方式、包裝地點都可以複選，不選就是全部</span></h2>
+    <div class="filt noPrint">
+      <fieldset class="chips"><legend>訂單</legend><div id="sfOrd"></div></fieldset>
+      <fieldset class="chips"><legend>方式</legend><div id="sfHow"></div></fieldset>
+      <fieldset class="chips"><legend>地點</legend><div id="sfLoc"></div></fieldset>
+      <div class="row"><span class="cust" id="sfN"></span><label style="flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink)"><input type="checkbox" id="sfDet"> 顯示品號明細</label><button class="btn ghost" id="sfClear" type="button">清除篩選</button></div>
+    </div>
+    <div class="tbl noPrint"><table><thead><tr><th>訂單</th><th>客戶</th><th>出貨日</th><th class="r">品項數</th><th class="r">數量 (pc)</th><th class="r">箱數</th><th class="r">合欣已包 / 應包 (pc)</th></tr></thead><tbody id="sfSum"></tbody></table></div>
+    <div class="tbl noPrint" id="sfHowBox"><table><thead><tr><th>包裝方式</th><th>包裝地點</th><th class="r">品項數</th><th class="r">數量 (pc)</th><th class="r">箱數</th></tr></thead><tbody id="sfByHow"></tbody></table></div>
+    <div class="tbl noPrint" id="sfDetBox" hidden><table><thead><tr><th>訂單</th><th>品號</th><th>包裝方式</th><th>包裝地點</th><th class="r">數量 (pc)</th><th class="r">每箱</th><th class="r">箱數</th><th class="r">合欣已包 (pc)</th></tr></thead><tbody id="sfDetail"></tbody></table></div>
     <div id="ship"></div>
     <p class="note noPrint">包裝數量為各訂單的數量（1475608061 為 11/25 實際出貨，含 1475606211 補出的 3 項，以及 1475608062 提前併出的 04-6334、04-6666 各 1,200）；箱數＝包裝數量 ÷ 每箱數量，除不盡的最後一箱為尾箱。每箱數量：OHM 依「OHM1475608061_1-33」的 OHM包裝數量（外箱）；YAZAWA 依 HO HSING 17614-17616.pdf 的每外箱 PCS。列印時每張訂單一頁 A4 直式；取消勾選「顯示包裝進度」可印出不含進度欄的乾淨出貨明細。已包數量即時取自「記錄進度」，只算合欣包裝的品號；新豐包裝的品項通常趕得上，只標「新豐」，不追蹤進度，也不算進完成 %。</p>
   </section>
@@ -612,6 +622,33 @@ function renderSch(){
     return`<tr class="${t.kind==='lathe'?'lathe':''} ${over?'over':''}"><td>${t.w}</td><td>${t.kind==='lathe'?'<span class="tag lathe">車台</span>':'包裝'}</td><td class="num">${esc(t.order)}</td><td>${esc(t.seg)}</td><td class="r num">${fmtN(t.rem)}</td><td class="r num">${(t.work/480).toFixed(2)}</td><td class="num">${ft(t.st)}</td><td class="num">${ft(t.en,true)}</td><td>${dl}</td><td><span class="num">#${t.pos||''}</span> ${mv}</td><td>${sel}</td></tr>`}).join('')
     :'<tr><td colspan="11" class="empty">沒有剩下的工作。</td></tr>';
 }
+/* 出貨明細的篩選加總：訂單 × 包裝方式 × 包裝地點 */
+const HOWLBL=h=>h||'—（新豐包裝）';
+function renderSF(all){
+  const chip=(v,l)=>`<label class="chip-cb"><input type="checkbox" value="${esc(v)}"><span>${esc(l)}</span></label>`;
+  if(!$('sfOrd').children.length){
+    $('sfOrd').innerHTML=P.orders.map(o=>chip(o.id,`${o.id} ${o.cust}`)).join('');
+    const hows=[...new Set((P.catalog||[]).map(c=>c.how||''))].sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b));
+    $('sfHow').innerHTML=hows.map(h=>chip(h,HOWLBL(h))).join('');
+    $('sfLoc').innerHTML=['合欣','新豐'].map(l=>chip(l,l)).join('');
+    try{const f=JSON.parse(LS2.get('hs_sf')||'{}');for(const k of['sfOrd','sfHow','sfLoc'])for(const v of f[k]||[]){const x=[...document.querySelectorAll('#'+k+' input')].find(i=>i.value===v);if(x)x.checked=true}$('sfDet').checked=!!f.det}catch(e){}}
+  const pick=id=>{const v=[...document.querySelectorAll('#'+id+' input:checked')].map(x=>x.value);return v.length?new Set(v):null};
+  const fo=pick('sfOrd'),fh=pick('sfHow'),fl=pick('sfLoc'),det=$('sfDet').checked;
+  const rows=[];for(const x of all){if(fo&&!fo.has(x.o.id))continue;
+    for(const i of x.L){const how=i.c.how||'';if(fh&&!fh.has(how))continue;if(fl&&!fl.has(i.loc))continue;rows.push({x,i,how})}}
+  const n=[fo&&`訂單 ${fo.size} 張`,fh&&`包裝方式：${[...fh].map(HOWLBL).join('、')}`,fl&&`地點：${[...fl].join('、')}`].filter(Boolean);
+  $('sfN').textContent=(n.length?n.join('・'):'全部訂單、全部包裝方式與地點')+`・共 ${rows.length} 列`;
+  const add=(m,k,r)=>{const a=m.get(k)||{n:0,q:0,b:0,tq:0,td:0};a.n++;a.q+=r.i.qty;a.b+=r.i.b;if(r.i.track){a.tq+=r.i.qty;a.td+=r.i.d}m.set(k,a);return a};
+  const byO=new Map(),byH=new Map(),T={n:0,q:0,b:0,tq:0,td:0};
+  for(const r of rows){add(byO,r.x.o.id,r);add(byH,HOWLBL(r.how)+'|'+r.i.loc,r);T.n++;T.q+=r.i.qty;T.b+=r.i.b;if(r.i.track){T.tq+=r.i.qty;T.td+=r.i.d}}
+  const pg=a=>a.tq?`${fmtN(a.td)} / ${fmtN(a.tq)}`:'—';
+  $('sfSum').innerHTML=rows.length?[...byO].map(([id,a])=>{const o=orderOf(id);return`<tr><td class="num">${esc(id)}</td><td>${esc(o.cust)}</td><td>${fdy(o.ship)}</td><td class="r num">${a.n}</td><td class="r num">${fmtN(a.q)}</td><td class="r num">${fmtN(a.b)}</td><td class="r num">${pg(a)}</td></tr>`}).join('')
+    +`<tr class="tot"><td colspan="3">合計</td><td class="r num">${T.n}</td><td class="r num"><b>${fmtN(T.q)}</b></td><td class="r num"><b>${fmtN(T.b)}</b></td><td class="r num">${pg(T)}</td></tr>`
+    :'<tr><td colspan="7" class="empty">沒有符合條件的品項。</td></tr>';
+  $('sfByHow').innerHTML=[...byH].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,a])=>{const[h,l]=k.split('|');return`<tr><td>${esc(h)}</td><td>${esc(l)}</td><td class="r num">${a.n}</td><td class="r num">${fmtN(a.q)}</td><td class="r num">${fmtN(a.b)}</td></tr>`}).join('');
+  $('sfHowBox').hidden=!rows.length;$('sfDetBox').hidden=!det||!rows.length;
+  if(det)$('sfDetail').innerHTML=rows.map(({x,i,how})=>`<tr><td class="num">${esc(i.order||x.o.id)}${i.ex?` <small>（隨 ${esc(x.o.id)} 出貨）</small>`:''}</td><td class="num">${esc(i.item)}</td><td>${esc(HOWLBL(how))}</td><td>${esc(i.loc)}</td><td class="r num">${fmtN(i.qty)}</td><td class="r num">${i.per?fmtN(i.per):'—'}</td><td class="r num">${i.b}</td><td class="r num">${i.track?fmtN(i.d):'—'}</td></tr>`).join('');
+}
 function renderMat(){
   const t=today();
   const rows=P.items.filter(i=>i.loc==='合欣').map(i=>{const k=i.order+'|'+i.item;const it=S.item[k];const started=(S.pack[k]||0)>(i.prev||0);  // prev＝後來加量之前的數量：加出來的那批還沒開包時，要再確認一次到料
@@ -799,7 +836,7 @@ function renderShip(){
       if(i.track){const k=o.id+'|'+i.item;i.d=Math.min(i.qty,S.pack[k]||0);i.it=S.item[k];
         i.db=i.d>=i.qty?i.b:(i.per?Math.floor(i.d/i.per):0);tq+=i.qty;td+=i.d;tb+=i.b;db+=i.db}}
     return{o,y,shipped,X,multi,L,Q,B,tq,td,tb,db,r:S.ord[o.id]}};
-  const all=P.orders.map(build);
+  const all=P.orders.map(build);renderSF(all);
   const stat=(i,x)=>{if(x.shipped)return'<span class="tag ok">已出貨</span>';if(!i.track)return x.shipped?'<span class="tag ok">已出貨</span>':i.ex?'另單補出':'<span class="tag">新豐</span>';
     if(i.d>=i.qty)return'<span class="tag ok">已包完</span>';
     const t=i.it&&i.it.last!=null?'預計 '+ft(i.it.last,true):'';return (i.d>0?'<span class="tag warn">包裝中</span> ':'<span class="tag">未開始</span> ')+`<small>${t}</small>`};
@@ -903,6 +940,9 @@ function bind(){
   $('specOrd').addEventListener('change',renderSpec);
   $('shipOrd').addEventListener('change',renderShip);
   $('shipProg').addEventListener('change',renderShip);
+  const saveSF=()=>{const g=id=>[...document.querySelectorAll('#'+id+' input:checked')].map(x=>x.value);LS2.set('hs_sf',JSON.stringify({sfOrd:g('sfOrd'),sfHow:g('sfHow'),sfLoc:g('sfLoc'),det:$('sfDet').checked}));renderShip()};
+  for(const id of['sfOrd','sfHow','sfLoc','sfDet'])$(id).addEventListener('change',saveSF);
+  $('sfClear').onclick=()=>{document.querySelectorAll('#sfOrd input,#sfHow input,#sfLoc input').forEach(x=>x.checked=false);saveSF()};
   $('shipPrint').addEventListener('click',()=>doPrint('p-ship'));
   $('specPrint').addEventListener('click',()=>{const o=$('specOrd').value;$('prMetaSpec').textContent=`${o?'訂單 '+o:'全部訂單'}・列印時間 ${nowTxt()}`;doPrint('p-spec')});
   $('bulbPrint').addEventListener('click',()=>{$('prMetaBulb').textContent=`車台已做記到 ${$('asof').value||'—'}・列印時間 ${nowTxt()}`;doPrint('p-bulb')});
