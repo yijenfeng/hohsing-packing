@@ -623,7 +623,7 @@ function renderSch(){
     :'<tr><td colspan="11" class="empty">沒有剩下的工作。</td></tr>';
 }
 /* 出貨明細的篩選加總：訂單 × 包裝方式 × 包裝地點 */
-const HOWLBL=h=>h||'—（新豐包裝）';
+const HOWLBL=h=>h||'—';
 function renderSF(all){
   const chip=(v,l)=>`<label class="chip-cb"><input type="checkbox" value="${esc(v)}"><span>${esc(l)}</span></label>`;
   if(!$('sfOrd').children.length){
