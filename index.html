@@ -299,9 +299,9 @@ body.shipNoProg .ship .pg{display:none}
   </section>
   <section role="tabpanel" id="p-spec" hidden>
     <div class="prHead"><h1>合欣電業 各規格需求數量</h1><div id="prMetaSpec"></div></div>
-    <div class="row noPrint" style="justify-content:space-between">
-      <label for="specOrd" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)">訂單<select id="specOrd" style="width:auto"><option value="">全部訂單</option></select></label>
-      <button class="btn" id="specPrint" type="button">列印</button>
+    <div class="filt noPrint">
+      <fieldset class="chips"><legend>訂單</legend><div id="specOrd"></div></fieldset>
+      <div class="row"><span class="cust" id="specN"></span><button class="btn ghost" id="specClear" type="button">清除勾選</button><button class="btn" id="specPrint" type="button" style="margin-left:auto">列印</button></div>
     </div>
     <h2>規格合計（pcs）</h2>
     <div class="tbl"><table><thead id="specSumH"></thead><tbody id="specSum"></tbody></table></div>
@@ -787,8 +787,10 @@ const SPEC={OHM:{'04-1305':['T20,E12,5W 白',2],'04-1395':['T20,E12,5W 清',2],'
 // 這些規格 OHM 和 YAZAWA 不同，名稱後加註客戶
 const SPEC_BY_CUST=new Set(['FG-1E','FG-1P','FG-4P','FG-5P','T20,5W Natsume 白']);
 function renderSpec(){
-  const sel=$('specOrd');if(sel.options.length<=1)sel.innerHTML='<option value="">全部訂單</option>'+P.orders.map(o=>`<option value="${esc(o.id)}">${esc(o.id)} ${esc(o.cust)}</option>`).join('');
-  const f=sel.value;const os=P.orders.filter(o=>!f||o.id===f);
+  const box=$('specOrd');if(!box.children.length){box.innerHTML=P.orders.map(o=>`<label class="chip-cb"><input type="checkbox" value="${esc(o.id)}"><span>${esc(o.id)} ${esc(o.cust)}</span></label>`).join('');
+    try{const f=JSON.parse(LS2.get('hs_specf')||'[]');box.querySelectorAll('input').forEach(x=>x.checked=f.includes(x.value))}catch(e){}}
+  const f=[...box.querySelectorAll('input:checked')].map(x=>x.value);const os=P.orders.filter(o=>!f.length||f.includes(o.id));
+  $('specN').textContent=f.length?`已勾 ${f.length} 張訂單：${f.join('、')}`:'未勾選＝全部訂單';
   const custOf=o=>(P.orders.find(x=>x.id===o)||{}).cust;
   const nm=(c,it)=>{const r=(P.catalog||[]).find(r=>r.cust===c&&r.item===it);return r?r.name:''};
   const parts=m=>Array.isArray(m[0])?m:[m];
@@ -937,14 +939,16 @@ function bind(){
     document.querySelectorAll('#teamDetail details').forEach(d=>d.open=true);
     doPrint('p-team')});
   bindBuy();
-  $('specOrd').addEventListener('change',renderSpec);
+  const saveSpec=()=>{LS2.set('hs_specf',JSON.stringify([...document.querySelectorAll('#specOrd input:checked')].map(x=>x.value)));renderSpec()};
+  $('specOrd').addEventListener('change',saveSpec);
+  $('specClear').onclick=()=>{document.querySelectorAll('#specOrd input').forEach(x=>x.checked=false);saveSpec()};
   $('shipOrd').addEventListener('change',renderShip);
   $('shipProg').addEventListener('change',renderShip);
   const saveSF=()=>{const g=id=>[...document.querySelectorAll('#'+id+' input:checked')].map(x=>x.value);LS2.set('hs_sf',JSON.stringify({sfOrd:g('sfOrd'),sfHow:g('sfHow'),sfLoc:g('sfLoc'),det:$('sfDet').checked}));renderShip()};
   for(const id of['sfOrd','sfHow','sfLoc','sfDet'])$(id).addEventListener('change',saveSF);
   $('sfClear').onclick=()=>{document.querySelectorAll('#sfOrd input,#sfHow input,#sfLoc input').forEach(x=>x.checked=false);saveSF()};
   $('shipPrint').addEventListener('click',()=>doPrint('p-ship'));
-  $('specPrint').addEventListener('click',()=>{const o=$('specOrd').value;$('prMetaSpec').textContent=`${o?'訂單 '+o:'全部訂單'}・列印時間 ${nowTxt()}`;doPrint('p-spec')});
+  $('specPrint').addEventListener('click',()=>{const o=[...document.querySelectorAll('#specOrd input:checked')].map(x=>x.value);$('prMetaSpec').textContent=`${o.length?'訂單 '+o.join('、'):'全部訂單'}・列印時間 ${nowTxt()}`;doPrint('p-spec')});
   $('bulbPrint').addEventListener('click',()=>{$('prMetaBulb').textContent=`車台已做記到 ${$('asof').value||'—'}・列印時間 ${nowTxt()}`;doPrint('p-bulb')});
   $('catPrint').addEventListener('click',()=>{const q=($('catQ').value||'').trim();
     $('prMetaCat').textContent=`${q?'搜尋：'+q+'・':''}${$('catN').textContent}・列印時間 ${nowTxt()}`;doPrint('p-cat')});
