@@ -422,6 +422,10 @@ const needsFG7E=(o,it)=>String(o).startsWith('147')?it==='04-9328':it.includes('
 const needsFG1E=(o,it)=>{const oid=String(o);if(oid.startsWith('147'))return['04-1411','04-6637','04-6665','04-6666','04-9326'].includes(it);return it.includes('FG1E')};
 function asofDate(){if(asofManual)return asofManual;const ds=entries.map(e=>e.date).filter(Boolean).sort();return ds.length?ds[ds.length-1]:'2026-10-15'}
 function doneMaps(){const pack={},lathe={};for(const e of entries){const q=+e.qty||0;if(e.kind==='lathe'){const k=e.order+'|'+(e.item||'FG1E');lathe[k]=(lathe[k]||0)+q}else{const k=e.order+'|'+e.item;pack[k]=(pack[k]||0)+q}}return{pack,lathe}}
+// plan.json 的 only：{"品號":"芳"} 或 {"訂單|品號":"芳"}，這些品號只能由指定的人包
+function lockW(t){const L=(P&&P.only)||{};return t.kind==='pack'?(L[t.order+'|'+t.item]||L[t.item]||null):null}
+// plan.json 的 first：先排的訂單（依序），每個人手上這些訂單的工作排在其他訂單前面
+function priOf(o){const f=(P&&P.first)||[];const i=f.indexOf(o);return i<0?f.length:i}
 function simulate(){
   const asof=asofDate();
   const planStart=toM('2026-10-16T08:00');
@@ -434,7 +438,7 @@ function simulate(){
     let rem=t.qty;
     if(t.kind==='lathe'){const k=t.order+'|'+t.item;const u=Math.min(rem,leftL[k]||0);leftL[k]=(leftL[k]||0)-u;rem-=u}
     else{const k=t.order+'|'+t.item;const u=Math.min(rem,left[k]||0);left[k]=(left[k]||0)-u;rem-=u}
-    const w=t.kind==='pack'&&overrides[t.id]?overrides[t.id]:t.w;
+    const w=t.kind==='pack'?(lockW(t)||overrides[t.id]||t.w):t.w;  // plan.json 的 only：指定只能由某人包的品號，改派不影響
     return{...t,w,orig:t.w,rem,work:t.pd*480*rem/t.qty,ps:toM(t.s),pe:toM(t.e)}});
   const CHG=P.rates.chg;
   // 芳 works through her list in plan order. A 車台 batch never starts before its planned time.
@@ -463,7 +467,7 @@ function simulate(){
   const orderQ=(list,w)=>{const sq=seqs[w];if(!sq||!sq.length)return list;const lid=new Set(list.filter(t=>t.kind==='lathe').map(t=>t.id));const pos=new Map(sq.filter(id=>!lid.has(id)).map((id,i)=>[id,i]));  // 車台批次照 plan.json 順序，不受手動順序影響
     const inSeq=list.filter(t=>pos.has(t.id)).sort((a,b)=>pos.get(a.id)-pos.get(b.id));let j=0;return list.map(t=>pos.has(t.id)?inSeq[j++]:t)};
   // 依順序做；若下一段包裝還在等燈泡，就先做排在它後面、已經可以開包的包裝（不越過車台批次），避免空等
-  for(const w of PEOPLE){const q=orderQ(tasks.filter(t=>t.w===w&&t.rem>0&&!preempt.has(t.id)),w);queue[w]=q.map(t=>t.id);q.forEach((t,i)=>t.pos=i+1);
+  for(const w of PEOPLE){const q=orderQ(tasks.filter(t=>t.w===w&&t.rem>0&&!preempt.has(t.id)),w).map((t,i)=>[t,i]).sort((a,b)=>priOf(a[0].order)-priOf(b[0].order)||a[1]-b[1]).map(x=>x[0]);queue[w]=q.map(t=>t.id);q.forEach((t,i)=>t.pos=i+1);
     const L=q.slice();
     while(L.length){
       let k=0;const t0=L[0];
@@ -619,7 +623,7 @@ function renderSch(){
     const over=(win&&t.en>dayEnd(win[1])+1e-6)||(t.kind==='pack'&&t.en>dayEnd(ord.due)+1e-6);
     const a=toT(t.en,true).d,b=toT(t.pe,true).d;const n=a>b?wdBetween(b,a):-wdBetween(a,b);
     const dl=n>0?`<span class="tag bad">晚 ${n} 天</span>`:n<0?`<span class="tag ok">早 ${-n} 天</span>`:'<span class="tag">同天</span>';
-    const sel=t.kind==='pack'&&canWrite?`<select data-ov="${esc(t.id)}" aria-label="改派 ${esc(t.seg)}">${PEOPLE.map(p=>`<option${p===t.w?' selected':''}>${p}</option>`).join('')}</select>${t.w!==t.orig?` <span class="tag warn">原 ${t.orig}</span>`:''}`:(t.w!==t.orig?`<span class="tag warn">原 ${t.orig}</span>`:'');
+    const sel=t.kind==='pack'&&canWrite&&lockW(t)?`<span class="tag">只能${esc(lockW(t))}包</span>`:t.kind==='pack'&&canWrite?`<select data-ov="${esc(t.id)}" aria-label="改派 ${esc(t.seg)}">${PEOPLE.map(p=>`<option${p===t.w?' selected':''}>${p}</option>`).join('')}</select>${t.w!==t.orig?` <span class="tag warn">原 ${t.orig}</span>`:''}`:(t.w!==t.orig?`<span class="tag warn">原 ${t.orig}</span>`:'');
     const mv=t.kind==='pack'&&canWrite?`<span class="mv"><button class="btn ghost" type="button" data-mv="top" data-id="${esc(t.id)}" ${t.pos===1?'disabled':''} aria-label="置頂 ${esc(t.seg)}">置頂</button><button class="btn ghost" type="button" data-mv="up" data-id="${esc(t.id)}" ${t.pos===1?'disabled':''} aria-label="上移">↑</button><button class="btn ghost" type="button" data-mv="down" data-id="${esc(t.id)}" ${t.pos===S.queue[t.w].length?'disabled':''} aria-label="下移">↓</button></span>`:'';
     return`<tr class="${t.kind==='lathe'?'lathe':''} ${over?'over':''}"><td>${t.w}</td><td>${t.kind==='lathe'?'<span class="tag lathe">車台</span>':'包裝'}</td><td class="num">${esc(t.order)}</td><td>${esc(t.seg)}</td><td class="r num">${fmtN(t.rem)}</td><td class="r num">${(t.work/480).toFixed(2)}</td><td class="num">${ft(t.st)}</td><td class="num">${ft(t.en,true)}</td><td>${dl}</td><td><span class="num">#${t.pos||''}</span> ${mv}</td><td>${sel}</td></tr>`}).join('')
     :'<tr><td colspan="11" class="empty">沒有剩下的工作。</td></tr>';
@@ -914,6 +918,7 @@ async function continueItem(who,order,item){
   const rest=(S.queue[who]||[]).filter(id=>!ids.includes(id));await writeSeq(who,[...ids,...rest])}
 function offerContinue(e){
   if(e.kind!=='pack'||!PEOPLE.includes(e.who))return;
+  {const lk=lockW(e);if(lk&&lk!==e.who)return}  // 指定只能由某人包的品號，不提供讓別人接著包
   const left=S.tasks.filter(t=>t.kind==='pack'&&t.order===e.order&&t.item===e.item&&t.rem>0);if(!left.length)return;
   const first=S.queue[e.who]&&S.tasks.find(t=>t.id===S.queue[e.who].find(id=>S.tasks.find(x=>x.id===id).kind==='pack'));
   if(first&&first.order===e.order&&first.item===e.item&&left.every(t=>t.w===e.who))return;
