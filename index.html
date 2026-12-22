@@ -424,7 +424,7 @@ function asofDate(){if(asofManual)return asofManual;const ds=entries.map(e=>e.da
 function doneMaps(){const pack={},lathe={};for(const e of entries){const q=+e.qty||0;if(e.kind==='lathe'){const k=e.order+'|'+(e.item||'FG1E');lathe[k]=(lathe[k]||0)+q}else{const k=e.order+'|'+e.item;pack[k]=(pack[k]||0)+q}}return{pack,lathe}}
 // plan.json 的 only：{"品號":"芳"} 或 {"訂單|品號":"芳"}，這些品號只能由指定的人包
 function lockW(t){const L=(P&&P.only)||{};return t.kind==='pack'?(L[t.order+'|'+t.item]||L[t.item]||null):null}
-// plan.json 的 first：先排的訂單（依序），每個人手上這些訂單的工作排在其他訂單前面
+// plan.json 的 first：先排的訂單（依序），每個人手上這些訂單的工作排在其他訂單前面；工作段標 first:true 的也算先排（例如其他訂單的 FG7E 車台）
 function priOf(o){const f=(P&&P.first)||[];const i=f.indexOf(o);return i<0?f.length:i}
 function simulate(){
   const asof=asofDate();
@@ -467,7 +467,7 @@ function simulate(){
   const orderQ=(list,w)=>{const sq=seqs[w];if(!sq||!sq.length)return list;const lid=new Set(list.filter(t=>t.kind==='lathe').map(t=>t.id));const pos=new Map(sq.filter(id=>!lid.has(id)).map((id,i)=>[id,i]));  // 車台批次照 plan.json 順序，不受手動順序影響
     const inSeq=list.filter(t=>pos.has(t.id)).sort((a,b)=>pos.get(a.id)-pos.get(b.id));let j=0;return list.map(t=>pos.has(t.id)?inSeq[j++]:t)};
   // 依順序做；若下一段包裝還在等燈泡，就先做排在它後面、已經可以開包的包裝（不越過車台批次），避免空等
-  for(const w of PEOPLE){const q=orderQ(tasks.filter(t=>t.w===w&&t.rem>0&&!preempt.has(t.id)),w).map((t,i)=>[t,i]).sort((a,b)=>priOf(a[0].order)-priOf(b[0].order)||a[1]-b[1]).map(x=>x[0]);queue[w]=q.map(t=>t.id);q.forEach((t,i)=>t.pos=i+1);
+  for(const w of PEOPLE){const q=orderQ(tasks.filter(t=>t.w===w&&t.rem>0&&!preempt.has(t.id)),w).map((t,i)=>[t,i]).sort((a,b)=>(a[0].first?0:priOf(a[0].order))-(b[0].first?0:priOf(b[0].order))||a[1]-b[1]).map(x=>x[0]);queue[w]=q.map(t=>t.id);q.forEach((t,i)=>t.pos=i+1);
     const L=q.slice();
     while(L.length){
       let k=0;const t0=L[0];
