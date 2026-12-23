@@ -170,6 +170,7 @@ td.pos{color:var(--ok)} td.neg{color:var(--bad)}
 .ship h3{margin:0 0 6px;font-size:16px}
 .ship .meta{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13.5px;margin-bottom:8px}
 .ship tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.ord tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 @page ship{size:A4 portrait;margin:14mm 15mm}
 @media print{
   body.pr .ship{page:ship;border:0;padding:0;margin:0;break-after:page;font-size:13px}
@@ -574,16 +575,18 @@ function chipFor(r){if(r.fin==null)return'<span class="chip done">已包完</spa
 function renderOrders(){
   $('orders').innerHTML=P.orders.map(o=>{const r=S.ord[o.id];const pct=r.total?r.done/r.total*100:0;
     let delta='';if(r.fin!=null){const a=toT(r.fin,true).d,b=toT(r.planFin,true).d;const n=a>b?wdBetween(b,a):-wdBetween(a,b);delta=n>0?`<span class="delta late">比原排程晚 ${n} 個工作天</span>`:n<0?`<span class="delta early">比原排程早 ${-n} 個工作天</span>`:'<span class="delta">與原排程同一天</span>'}
+    const tot={d:0,q:0,db:0,bx:0,nob:0};
     const rows=r.its.map(i=>{const k=o.id+'|'+i.item;const d=Math.min(i.qty,S.pack[k]||0);const it=S.item[k];
       const c=(P.catalog||[]).find(c=>c.cust===o.cust&&c.item===i.item)||{},per=c.carton||0;
       const bx=per?Math.ceil(i.qty/per):0,db=!per?0:d>=i.qty?bx:Math.floor(d/per);
+      tot.d+=d;tot.q+=i.qty;if(per){tot.db+=db;tot.bx+=bx}else tot.nob++;
       return`<tr><td>${esc(i.item)}${i.note?`<br><small class="cust">${esc(i.note)}</small>`:''}</td><td class="r num">${fmtN(d)} / ${fmtN(i.qty)}</td><td class="r num">${per?`${fmtN(db)} / ${fmtN(bx)}`:'—'}</td><td>${it&&it.last!=null?ft(it.last,true):'<span class="tag ok">已包完</span>'}</td></tr>`}).join('');
     return`<article class="ord"><div class="ord-h"><span class="cust">${esc(o.cust)}</span><b class="num">${esc(o.id)}</b>${chipFor(r)}</div>
     <dl class="kv"><dt>出貨日</dt><dd>${fdy(o.ship)}</dd><dt>包完期限</dt><dd>${fdy(o.due)} 17:00</dd>
     <dt>預計包完</dt><dd>${r.fin!=null?ft(r.fin,true):'—'} ${delta}</dd>
     <dt>車台燈泡</dt><dd>${r.fg!=null?'車台預計 '+ft(r.fg,true)+' 做完':'已備齊'}</dd></dl>
     <div><div class="row" style="justify-content:space-between;font-size:13px"><span>已包 <span class="num">${fmtN(r.done)}</span> / <span class="num">${fmtN(r.total)}</span> PCS</span><span class="num">${pct.toFixed(0)}%</span></div><div class="bar" role="img" aria-label="已包 ${pct.toFixed(0)}%"><i style="width:${pct}%"></i></div></div>
-    <details class="items" data-o="${esc(o.id)}"${openItems.has(o.id)?' open':''}><summary>各品號（${r.its.length}）</summary><div class="tbl" style="margin-top:8px"><table><thead><tr><th>品號</th><th class="r">已包 / 數量</th><th class="r">已包箱數 / 應包箱數</th><th>預計包完</th></tr></thead><tbody>${rows}</tbody></table></div></details></article>`}).join('');
+    <details class="items" data-o="${esc(o.id)}"${openItems.has(o.id)?' open':''}><summary>各品號（${r.its.length}）</summary><div class="tbl" style="margin-top:8px"><table><thead><tr><th>品號</th><th class="r">已包 / 數量</th><th class="r">已包箱數 / 應包箱數</th><th>預計包完</th></tr></thead><tbody>${rows}</tbody><tfoot><tr class="tot"><td>合計${tot.nob?`<br><small class="cust">箱數不含 ${tot.nob} 個沒有每箱數量的品號</small>`:''}</td><td class="r num">${fmtN(tot.d)} / ${fmtN(tot.q)}</td><td class="r num">${fmtN(tot.db)} / ${fmtN(tot.bx)}</td><td></td></tr></tfoot></table></div></details></article>`}).join('');
 }
 function renderLoads(){
   $('loads').innerHTML=ACTIVE().map(w=>{const ts=S.tasks.filter(t=>t.w===w&&t.rem>0);const pd=ts.filter(t=>t.kind==='pack').reduce((s,t)=>s+t.work/480,0);
