@@ -443,7 +443,8 @@ function simulate(){
     else{const k=t.order+'|'+t.item;const u=Math.min(rem,left[k]||0);left[k]=(left[k]||0)-u;rem-=u}
     let w=t.kind==='pack'?(lockW(t)||overrides[t.id]||t.w):t.w;
     if(!inBase&&((P.retired)||[]).includes(w))w=P.retiredTo||'智';  // 已取消的幫手：還沒做的工作改給接手的人  // plan.json 的 only：指定只能由某人包的品號，改派不影響
-    return{...t,w,orig:t.w,rem,work:t.pd*480*rem/t.qty,ps:toM(t.s),pe:toM(t.e)}});
+    const sp=!inBase&&t.kind==='pack'?(((P.speed)||{})[w]||1):1;  // plan.json 的 speed：某人包裝產能倍數（例如智 1.2＝有人幫忙，但不列入人員）
+    return{...t,w,orig:t.w,rem,work:t.pd*480*rem/t.qty/sp,ps:toM(t.s),pe:toM(t.e)}});
   const CHG=P.rates.chg;
   // 芳 works through her list in plan order. A 車台 batch never starts before its planned time.
   // A batch that interrupted her packing in the plan (10/19–10/23) is a fixed block her packing works around.
