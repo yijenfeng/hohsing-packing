@@ -270,7 +270,7 @@ body.shipNoProg .ship .pg{display:none}
   <section role="tabpanel" id="p-team" hidden>
     <div class="prHead"><h1>合欣電業 包裝團隊目標</h1><div id="prMeta"></div></div>
     <div class="row noPrint" style="justify-content:flex-end"><button class="btn" id="teamPrint" type="button">列印</button></div>
-    <p class="note">團隊＝智＋幫手 1、2（芳另列）。依目前進度與改派重新推算；「已包」是記錄進度扣到團隊工作的數量。</p>
+    <p class="note">團隊＝智＋幫手 1、2（芳另列；12/23 起幫手取消，還沒做的工作改由智接手）。依目前進度與改派重新推算；「已包」是記錄進度扣到團隊工作的數量。</p>
     <div class="tbl"><table><thead><tr><th>訂單</th><th class="r">團隊目標</th><th class="r">已包</th><th class="r">剩餘</th><th class="r">剩餘人天</th><th>團隊開工</th><th>團隊最後一包完成</th><th>包完期限</th><th>狀態</th><th class="r">芳負責</th></tr></thead><tbody id="teamSum"></tbody></table></div>
     <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">品號完成日</h2><label for="teamOrd" class="noPrint">訂單 <select id="teamOrd"></select></label><label class="noPrint"><input type="checkbox" id="teamFa"> 含芳負責的品號</label></div>
     <p class="note">每張單的品號依「完成」日期由早到晚排列，已包完的排在最後。</p>
@@ -382,6 +382,9 @@ body.shipNoProg .ship .pg{display:none}
 const WK='日一二三四五六';
 const LS2={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const PEOPLE=['芳','智','幫手1','幫手2'];
+// plan.json 的 retired：已取消的人員（記錄與原排程保留），還沒做的工作改由 retiredTo 接手；網頁的選單只列在職人員
+const ACTIVE=()=>PEOPLE.filter(p=>!((P&&P.retired)||[]).includes(p));
+let inBase=false;
 const START={'智':'2026-10-19'};
 const WID={'芳':'fang','智':'zhi','幫手1':'h1','幫手2':'h2','幫手3':'h3'};
 const docIdOf=tid=>{const i=tid.lastIndexOf('-');return WID[tid.slice(0,i)]+'-'+tid.slice(i+1)};
@@ -438,7 +441,8 @@ function simulate(){
     let rem=t.qty;
     if(t.kind==='lathe'){const k=t.order+'|'+t.item;const u=Math.min(rem,leftL[k]||0);leftL[k]=(leftL[k]||0)-u;rem-=u}
     else{const k=t.order+'|'+t.item;const u=Math.min(rem,left[k]||0);left[k]=(left[k]||0)-u;rem-=u}
-    const w=t.kind==='pack'?(lockW(t)||overrides[t.id]||t.w):t.w;  // plan.json 的 only：指定只能由某人包的品號，改派不影響
+    let w=t.kind==='pack'?(lockW(t)||overrides[t.id]||t.w):t.w;
+    if(!inBase&&((P.retired)||[]).includes(w))w=P.retiredTo||'智';  // 已取消的幫手：還沒做的工作改給接手的人  // plan.json 的 only：指定只能由某人包的品號，改派不影響
     return{...t,w,orig:t.w,rem,work:t.pd*480*rem/t.qty,ps:toM(t.s),pe:toM(t.e)}});
   const CHG=P.rates.chg;
   // 芳 works through her list in plan order. A 車台 batch never starts before its planned time.
@@ -502,7 +506,7 @@ function simulate(){
 
 /* ---------- render ---------- */
 let S=null,BASE=null;
-function baseline(){if(BASE)return BASE;const sv=[entries,overrides,asofManual];entries=[];overrides={};asofManual=null;try{BASE=simulate()}finally{[entries,overrides,asofManual]=sv}return BASE}
+function baseline(){if(BASE)return BASE;const sv=[entries,overrides,asofManual];entries=[];overrides={};asofManual=null;inBase=true;try{BASE=simulate()}finally{[entries,overrides,asofManual]=sv;inBase=false}return BASE}
 function pdPer(){const m={};for(const t of P.tasks){const k=t.kind==='lathe'?'L|'+t.order:t.order+'|'+t.item;const r=m[k]=m[k]||{pd:0,q:0};r.pd+=t.pd;r.q+=t.qty}const o={};for(const k in m)o[k]=m[k].pd/m[k].q;return o}
 function variance(){
   const D=asofDate(),B=baseline(),per=pdPer(),LR=P.rates.lathe;
@@ -582,7 +586,7 @@ function renderOrders(){
     <details class="items" data-o="${esc(o.id)}"${openItems.has(o.id)?' open':''}><summary>各品號（${r.its.length}）</summary><div class="tbl" style="margin-top:8px"><table><thead><tr><th>品號</th><th class="r">已包 / 數量</th><th class="r">已包箱數 / 應包箱數</th><th>預計包完</th></tr></thead><tbody>${rows}</tbody></table></div></details></article>`}).join('');
 }
 function renderLoads(){
-  $('loads').innerHTML=PEOPLE.map(w=>{const ts=S.tasks.filter(t=>t.w===w&&t.rem>0);const pd=ts.filter(t=>t.kind==='pack').reduce((s,t)=>s+t.work/480,0);
+  $('loads').innerHTML=ACTIVE().map(w=>{const ts=S.tasks.filter(t=>t.w===w&&t.rem>0);const pd=ts.filter(t=>t.kind==='pack').reduce((s,t)=>s+t.work/480,0);
     const ld=ts.filter(t=>t.kind==='lathe').reduce((s,t)=>s+t.work/480,0);const win=P.helpers[w];
     const last=ts.length?Math.max(...ts.map(t=>t.en)):null;let warn='';
     if(win&&last!=null&&last>dayEnd(win[1])+1e-6)warn=`<br><span class="tag bad">超出上工期間（到 ${fd(win[1])}）</span>`;
@@ -608,7 +612,7 @@ function renderEntries(){
 function renderDay(){
   const d=dayPick||defaultDay();$('dayPick').value=d;
   const list=S.daily[d]||[];
-  $('dayPeople').innerHTML=PEOPLE.map(w=>{const mine=list.filter(x=>x.t.w===w);const hrs=mine.reduce((s,x)=>s+x.mins,0)/60;
+  $('dayPeople').innerHTML=ACTIVE().map(w=>{const mine=list.filter(x=>x.t.w===w);const hrs=mine.reduce((s,x)=>s+x.mins,0)/60;
     const body=mine.length?'<ul>'+mine.map(x=>`<li><span>${x.t.kind==='lathe'?'<span class="tag lathe">車台</span> ':''}${esc(x.t.item)} <span class="cust">${esc(x.t.order)}</span></span><span class="num">${(x.mins/60).toFixed(1)}h・${fmtN(Math.round(x.q/10)*10)}</span></li>`).join('')+'</ul>':'<p class="empty">沒有排工作</p>';
     return`<div class="person"><h3>${w}<span class="cust num">${hrs?hrs.toFixed(1)+' 小時':''}</span></h3>${body}</div>`}).join('')+(isWd(d)?'':'<p class="empty">這天不是工作天。</p>');
 }
@@ -623,7 +627,7 @@ function renderSch(){
     const over=(win&&t.en>dayEnd(win[1])+1e-6)||(t.kind==='pack'&&t.en>dayEnd(ord.due)+1e-6);
     const a=toT(t.en,true).d,b=toT(t.pe,true).d;const n=a>b?wdBetween(b,a):-wdBetween(a,b);
     const dl=n>0?`<span class="tag bad">晚 ${n} 天</span>`:n<0?`<span class="tag ok">早 ${-n} 天</span>`:'<span class="tag">同天</span>';
-    const sel=t.kind==='pack'&&canWrite&&lockW(t)?`<span class="tag">只能${esc(lockW(t))}包</span>`:t.kind==='pack'&&canWrite?`<select data-ov="${esc(t.id)}" aria-label="改派 ${esc(t.seg)}">${PEOPLE.map(p=>`<option${p===t.w?' selected':''}>${p}</option>`).join('')}</select>${t.w!==t.orig?` <span class="tag warn">原 ${t.orig}</span>`:''}`:(t.w!==t.orig?`<span class="tag warn">原 ${t.orig}</span>`:'');
+    const sel=t.kind==='pack'&&canWrite&&lockW(t)?`<span class="tag">只能${esc(lockW(t))}包</span>`:t.kind==='pack'&&canWrite?`<select data-ov="${esc(t.id)}" aria-label="改派 ${esc(t.seg)}">${ACTIVE().map(p=>`<option${p===t.w?' selected':''}>${p}</option>`).join('')}</select>${t.w!==t.orig?` <span class="tag warn">原 ${t.orig}</span>`:''}`:(t.w!==t.orig?`<span class="tag warn">原 ${t.orig}</span>`:'');
     const mv=t.kind==='pack'&&canWrite?`<span class="mv"><button class="btn ghost" type="button" data-mv="top" data-id="${esc(t.id)}" ${t.pos===1?'disabled':''} aria-label="置頂 ${esc(t.seg)}">置頂</button><button class="btn ghost" type="button" data-mv="up" data-id="${esc(t.id)}" ${t.pos===1?'disabled':''} aria-label="上移">↑</button><button class="btn ghost" type="button" data-mv="down" data-id="${esc(t.id)}" ${t.pos===S.queue[t.w].length?'disabled':''} aria-label="下移">↓</button></span>`:'';
     return`<tr class="${t.kind==='lathe'?'lathe':''} ${over?'over':''}"><td>${t.w}</td><td>${t.kind==='lathe'?'<span class="tag lathe">車台</span>':'包裝'}</td><td class="num">${esc(t.order)}</td><td>${esc(t.seg)}</td><td class="r num">${fmtN(t.rem)}</td><td class="r num">${(t.work/480).toFixed(2)}</td><td class="num">${ft(t.st)}</td><td class="num">${ft(t.en,true)}</td><td>${dl}</td><td><span class="num">#${t.pos||''}</span> ${mv}</td><td>${sel}</td></tr>`}).join('')
     :'<tr><td colspan="11" class="empty">沒有剩下的工作。</td></tr>';
@@ -874,10 +878,10 @@ function renderCat(){
 
 /* ---------- entry form ---------- */
 function fillForm(){
-  $('fWho').innerHTML=PEOPLE.map(p=>`<option>${p}</option>`).join('');
+  $('fWho').innerHTML=ACTIVE().map(p=>`<option>${p}</option>`).join('');
   $('fOrder').innerHTML=P.orders.map(o=>`<option value="${o.id}">${o.id}（${o.cust}）</option>`).join('');
   const chip=(name,v,label)=>`<label class="chip-cb"><input type="checkbox" name="${name}" value="${esc(v)}"><span>${esc(label)}</span></label>`;
-  $('schWho').innerHTML=PEOPLE.map(p=>chip('fw',p,p)).join('');
+  $('schWho').innerHTML=ACTIVE().map(p=>chip('fw',p,p)).join('');
   $('schOrder').innerHTML=P.orders.map(o=>chip('fo',o.id,`${o.id} ${o.cust}`)).join('');
   try{const f=JSON.parse(LS2.get('hs_schf')||'{}');for(const v of f.w||[]){const x=document.querySelector(`#schWho input[value="${v}"]`);if(x)x.checked=true}for(const v of f.o||[]){const x=document.querySelector(`#schOrder input[value="${v}"]`);if(x)x.checked=true}}catch(e){}
   $('fDate').value=isWd(today())?today():prevWd(today());
